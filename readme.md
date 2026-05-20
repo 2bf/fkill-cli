@@ -44,6 +44,7 @@ $ fkill --help
 	Run without arguments to use the interactive interface.
 	In interactive mode, 🚦n% indicates high CPU usage and 🐏n% indicates high memory usage.
 	Supports fuzzy search in the interactive mode.
+	After filtering, select "Kill all ..." to kill every matching process.
 
 	The process name is case-insensitive by default.
 ```
@@ -51,6 +52,8 @@ $ fkill --help
 ## Interactive UI
 
 Run `fkill` without arguments to launch the interactive UI.
+
+Filter the process list and select a `Kill all ...` entry to kill every matching process, or every matching process with the same name.
 
 ![](screenshot.svg)
 

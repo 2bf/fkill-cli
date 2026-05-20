@@ -6,6 +6,7 @@ import delay from 'delay';
 import noopProcess from 'noop-process';
 import {processExists} from 'process-exists';
 import getPort from 'get-port';
+import {createProcessChoices} from './interactive.js';
 
 const noopProcessKilled = async (t, pid) => {
 	// Ensure the noop process has time to exit
@@ -96,4 +97,45 @@ if (process.platform !== 'win32') {
 test('silent flag with -s shortflag works', async t => {
 	const {exitCode} = await execa('./cli.js', ['-s', '--force', ':1337']);
 	t.is(exitCode, 0);
+});
+
+test('interactive bulk choices are appended after normal process choices', t => {
+	const choices = createProcessChoices([
+		{name: 'node', pid: 11, ports: []},
+		{name: 'node', pid: 22, ports: []},
+		{name: 'python', pid: 33, ports: []},
+	], 'no', {flags: {}, memoryThreshold: 1, cpuThreshold: 3});
+
+	t.deepEqual(choices.map(choice => choice.value), [
+		11,
+		22,
+		33,
+		[11, 22, 33],
+		[11, 22],
+	]);
+	t.regex(choices[3].name, /^Kill all matching processes/);
+	t.regex(choices[4].name, /^Kill all node processes/);
+});
+
+test('interactive bulk choices keep same-name matches deliberate', t => {
+	const choices = createProcessChoices([
+		{name: 'node', pid: 11, ports: []},
+		{name: 'node', pid: 22, ports: []},
+	], 'node', {flags: {}, memoryThreshold: 1, cpuThreshold: 3});
+
+	t.deepEqual(choices.map(choice => choice.value), [
+		11,
+		22,
+		[11, 22],
+	]);
+	t.regex(choices[2].name, /^Kill all node processes/);
+});
+
+test('interactive bulk choices are not shown before filtering', t => {
+	const choices = createProcessChoices([
+		{name: 'node', pid: 11, ports: []},
+		{name: 'node', pid: 22, ports: []},
+	], '', {flags: {}, memoryThreshold: 1, cpuThreshold: 3});
+
+	t.deepEqual(choices.map(choice => choice.value), [11, 22]);
 });

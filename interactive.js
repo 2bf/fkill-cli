@@ -117,6 +117,48 @@ const renderProcessForDisplay = (process_, flags, memoryThreshold, cpuThreshold)
 	};
 };
 
+const renderBulkActionForDisplay = (label, processes) => ({
+	name: `${label} ${chalk.dim(`(${processes.length})`)}`,
+	value: processes.map(process_ => process_.pid),
+});
+
+const groupProcessesByName = processes => {
+	const groups = new Map();
+
+	for (const process_ of processes) {
+		const processesForName = groups.get(process_.name) ?? [];
+		processesForName.push(process_);
+		groups.set(process_.name, processesForName);
+	}
+
+	return [...groups.values()].filter(processesForName => processesForName.length > 1);
+};
+
+const createProcessChoices = (processes, term, {flags, memoryThreshold, cpuThreshold}) => {
+	const processChoices = processes.map(process_ => renderProcessForDisplay(process_, flags, memoryThreshold, cpuThreshold));
+
+	if (!term || processes.length < 2) {
+		return processChoices;
+	}
+
+	const nameGroups = groupProcessesByName(processes);
+	const hasMultipleNames = new Set(processes.map(process_ => process_.name)).size > 1;
+	const bulkChoices = [];
+
+	if (hasMultipleNames) {
+		bulkChoices.push(renderBulkActionForDisplay('Kill all matching processes', processes));
+	}
+
+	for (const group of nameGroups) {
+		bulkChoices.push(renderBulkActionForDisplay(`Kill all ${group[0].name} processes`, group));
+	}
+
+	return [
+		...processChoices,
+		...bulkChoices,
+	];
+};
+
 const searchProcessesByPort = (processes, port) => processes.filter(process_ => process_.ports.includes(port));
 
 const searchProcessByPid = (processes, pid) => processes.find(process_ => String(process_.pid) === pid);
@@ -261,7 +303,7 @@ const listProcesses = async (processes, flags) => {
 		pageSize: 10,
 		async source(term = '') {
 			const matchingProcesses = filterAndSortProcesses(processes, term, searcher, flags);
-			return matchingProcesses.map(process_ => renderProcessForDisplay(process_, flags, memoryThreshold, cpuThreshold));
+			return createProcessChoices(matchingProcesses, term, {flags, memoryThreshold, cpuThreshold});
 		},
 	});
 
@@ -284,4 +326,4 @@ const init = async flags => {
 	listProcesses(processesWithPorts, flags);
 };
 
-export {init, handleFkillError};
+export {init, handleFkillError, createProcessChoices};
